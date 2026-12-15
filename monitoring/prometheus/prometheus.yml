@@ -1,0 +1,48 @@
+# Same file is used by docker-compose and Kubernetes (service names are identical in both).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Streamlit RAG app: query counts, end-to-end / retrieval / LLM latency
+  - job_name: streamlit-app
+    static_configs:
+      - targets: ["streamlit:8001"]
+
+  # MLflow model serving (Qwen 1.5B): inference requests, latency, tokens/s
+  - job_name: model-serving
+    static_configs:
+      - targets: ["mlflow-serving:8002"]
+
+  # MLflow tracking server (Flask exporter via --expose-prometheus)
+  - job_name: mlflow-tracking
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["mlflow:5000"]
+
+  # Application health: HTTP probes of every service through the blackbox exporter
+  - job_name: health-probes
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://streamlit:8501/_stcore/health
+          - http://mlflow:5000/health
+          - http://mlflow-serving:5001/ping
+          - http://chromadb:8000/api/v1/heartbeat
+          - http://grafana:3000/api/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [__param_target]
+        regex: "http://([^:/]+).*"
+        target_label: service
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: llm-deployment
+    folder: LLM Deployment
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

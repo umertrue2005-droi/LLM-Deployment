@@ -1,0 +1,35 @@
+# Jenkins Configuration-as-Code: admin user + the LLM-Deployment pipeline job (SCM: GitHub)
+jenkins:
+  systemMessage: "LLM-Deployment CI/CD"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD:-admin}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+unclassified:
+  location:
+    url: http://localhost:8080/
+jobs:
+  - script: >
+      pipelineJob('LLM-Deployment') {
+        description('Checkout -> Build -> Test -> Push -> Deploy to Minikube')
+        properties { disableConcurrentBuilds() }
+        triggers { scm('H/5 * * * *') }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${GIT_REPO_URL}') }
+                branch('*/main')
+              }
+            }
+            scriptPath('jenkins/Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

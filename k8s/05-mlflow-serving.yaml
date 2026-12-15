@@ -1,0 +1,56 @@
+# MLflow Model Serving of models:/qwen-1.5b-rag@production (waits until the model is registered)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow-serving
+  namespace: llm-deployment
+  labels: {app: mlflow-serving}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: mlflow-serving}
+  template:
+    metadata:
+      labels: {app: mlflow-serving}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8002"
+    spec:
+      containers:
+        - name: serving
+          image: host.minikube.internal:5005/llm-mlflow:latest
+          imagePullPolicy: Always
+          command: ["/opt/mlops/serve.sh"]
+          envFrom:
+            - configMapRef: {name: mlflow-config}
+          ports:
+            - {containerPort: 5001, name: http}
+            - {containerPort: 8002, name: metrics}
+          startupProbe:          # registration + ~3 GB model download + load can take a while
+            httpGet: {path: /ping, port: 5001}
+            periodSeconds: 20
+            failureThreshold: 180
+          readinessProbe:
+            httpGet: {path: /ping, port: 5001}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /ping, port: 5001}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests: {cpu: "1", memory: 4Gi}
+            limits: {memory: 7Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow-serving
+  namespace: llm-deployment
+  labels: {app: mlflow-serving}
+spec:
+  selector: {app: mlflow-serving}
+  ports:
+    - {name: http, port: 5001, targetPort: 5001}
+    - {name: metrics, port: 8002, targetPort: 8002}

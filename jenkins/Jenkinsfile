@@ -1,0 +1,101 @@
+// Declarative CI/CD pipeline for LLM-Deployment
+// Checkout -> Build images -> Test -> Push to registry -> Deploy to Minikube
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timeout(time: 3, unit: 'HOURS')
+    }
+
+    parameters {
+        string(name: 'PUSH_REGISTRY', defaultValue: 'localhost:5005',
+               description: 'Registry the images are pushed to (Docker Hub: your username)')
+        string(name: 'PULL_REGISTRY', defaultValue: 'host.minikube.internal:5005',
+               description: 'Same registry as reachable from inside Minikube')
+        booleanParam(name: 'DEPLOY', defaultValue: true, description: 'Deploy to Kubernetes after pushing')
+    }
+
+    environment {
+        IMAGE_TAG       = "${env.BUILD_NUMBER}"
+        STREAMLIT_IMAGE = "${params.PUSH_REGISTRY}/llm-streamlit"
+        MLFLOW_IMAGE    = "${params.PUSH_REGISTRY}/llm-mlflow"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                sh 'git log -1 --pretty="%h %s (%an)"'
+            }
+        }
+
+        stage('Build Docker Images') {
+            parallel {
+                stage('Streamlit image') {
+                    steps {
+                        sh 'docker build -f docker/streamlit.Dockerfile -t $STREAMLIT_IMAGE:$IMAGE_TAG -t $STREAMLIT_IMAGE:latest .'
+                    }
+                }
+                stage('MLflow image') {
+                    steps {
+                        sh 'docker build -f docker/mlflow.Dockerfile -t $MLFLOW_IMAGE:$IMAGE_TAG -t $MLFLOW_IMAGE:latest .'
+                    }
+                }
+            }
+        }
+
+        stage('Run Tests') {
+            parallel {
+                stage('Unit tests') {
+                    steps {
+                        sh 'docker run --rm $STREAMLIT_IMAGE:$IMAGE_TAG python -m pytest -v -p no:cacheprovider tests/'
+                    }
+                }
+                stage('MLflow image smoke test') {
+                    steps {
+                        sh '''docker run --rm $MLFLOW_IMAGE:$IMAGE_TAG python -c "
+import mlflow, transformers, peft, qwen_model
+print('mlflow', mlflow.__version__, 'transformers', transformers.__version__)"'''
+                    }
+                }
+                stage('Validate manifests') {
+                    steps {
+                        sh 'kubectl apply --dry-run=client -f k8s/'
+                        sh 'docker compose -f docker-compose.yml config -q'
+                    }
+                }
+            }
+        }
+
+        stage('Push Images') {
+            steps {
+                sh '''
+                    for img in $STREAMLIT_IMAGE $MLFLOW_IMAGE; do
+                        docker push $img:$IMAGE_TAG
+                        docker push $img:latest
+                    done
+                '''
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            when { expression { return params.DEPLOY } }
+            steps {
+                sh 'kubectl cluster-info'
+                sh 'IMAGE_TAG=$IMAGE_TAG PULL_REGISTRY=$PULL_REGISTRY bash scripts/deploy-k8s.sh'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Deployed build ${env.BUILD_NUMBER}. Streamlit: NodePort 30851 on the Minikube node."
+        }
+        always {
+            sh 'docker image prune -f || true'
+        }
+    }
+}

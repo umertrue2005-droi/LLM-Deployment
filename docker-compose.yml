@@ -1,0 +1,121 @@
+# Runs the whole stack locally:  docker compose up -d --build
+#   Streamlit  http://localhost:8501     MLflow UI   http://localhost:5000
+#   Serving    http://localhost:5001     ChromaDB    http://localhost:8000
+#   Prometheus http://localhost:9090     Grafana     http://localhost:3000 (admin / admin)
+# Optional LoRA run:  docker compose --profile training run --rm lora-finetune
+name: llm-deployment
+
+x-mlflow-image: &mlflow-image
+  image: ${REGISTRY:-localhost:5005}/llm-mlflow:${IMAGE_TAG:-latest}
+  build:
+    context: .
+    dockerfile: docker/mlflow.Dockerfile
+
+services:
+  chromadb:
+    image: chromadb/chroma:0.6.3
+    environment:
+      IS_PERSISTENT: "TRUE"
+      PERSIST_DIRECTORY: /chroma/chroma
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes: [chroma-data:/chroma/chroma]
+    ports: ["8000:8000"]
+    restart: unless-stopped
+
+  mlflow:
+    <<: *mlflow-image
+    volumes: [mlflow-data:/mlflow]
+    ports: ["5000:5000"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot job: track an experiment and register Qwen 1.5B in the Model Registry (skips if already done)
+  mlflow-register:
+    <<: *mlflow-image
+    command: ["python", "register_model.py"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes: [hf-cache:/models/hf]
+    depends_on:
+      mlflow: {condition: service_healthy}
+    restart: "no"
+
+  mlflow-serving:
+    <<: *mlflow-image
+    command: ["/opt/mlops/serve.sh"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      SERVING_PORT: "5001"
+      SERVING_METRICS_PORT: "8002"
+      MLFLOW_SCORING_SERVER_REQUEST_TIMEOUT: "900"
+    ports: ["5001:5001", "8002:8002"]
+    depends_on:
+      mlflow: {condition: service_healthy}
+    mem_limit: 7g
+    restart: unless-stopped
+
+  streamlit:
+    image: ${REGISTRY:-localhost:5005}/llm-streamlit:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: docker/streamlit.Dockerfile
+    environment:
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: "8000"
+      LLM_ENDPOINT: http://mlflow-serving:5001/invocations
+      MIN_SIMILARITY: "0.30"
+      TOP_K: "4"
+    ports: ["8501:8501", "8001:8001"]
+    depends_on: [chromadb, mlflow-serving]
+    restart: unless-stopped
+
+  # Optional: LoRA fine-tuning run tracked in MLflow
+  lora-finetune:
+    <<: *mlflow-image
+    command: ["python", "finetune_lora.py", "--steps", "30"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes: [hf-cache:/models/hf]
+    depends_on:
+      mlflow: {condition: service_healthy}
+    profiles: [training]
+
+  # ---------------------------------------------------------------- monitoring
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes: [./monitoring/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+volumes:
+  chroma-data:
+  mlflow-data:
+  hf-cache:
+  prometheus-data:
+  grafana-data:

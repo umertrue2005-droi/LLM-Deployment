@@ -1,0 +1,41 @@
+# One-shot Job: log an MLflow experiment run and register Qwen 1.5B in the Model Registry.
+# Idempotent (skips if qwen-1.5b-rag@production exists). Re-run: kubectl -n llm-deployment delete job mlflow-register
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hf-cache
+  namespace: llm-deployment
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 8Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mlflow-register
+  namespace: llm-deployment
+  labels: {app: mlflow-register}
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels: {app: mlflow-register}
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: register
+          image: host.minikube.internal:5005/llm-mlflow:latest
+          imagePullPolicy: Always
+          command: ["python", "register_model.py"]
+          envFrom:
+            - configMapRef: {name: mlflow-config}
+            - secretRef: {name: hf-token}
+          resources:
+            requests: {cpu: 500m, memory: 3Gi}
+            limits: {memory: 6Gi}
+          volumeMounts: [{name: hf-cache, mountPath: /models/hf}]
+      volumes:
+        - name: hf-cache
+          persistentVolumeClaim: {claimName: hf-cache}

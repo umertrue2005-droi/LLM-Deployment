@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: streamlit
+  namespace: llm-deployment
+  labels: {app: streamlit}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: streamlit}
+  template:
+    metadata:
+      labels: {app: streamlit}
+    spec:
+      containers:
+        - name: streamlit
+          image: host.minikube.internal:5005/llm-streamlit:latest
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef: {name: app-config}
+          ports:
+            - {containerPort: 8501, name: http}
+            - {containerPort: 8001, name: metrics}
+          readinessProbe:
+            httpGet: {path: /_stcore/health, port: 8501}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /_stcore/health, port: 8501}
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 250m, memory: 768Mi}
+            limits: {memory: 2Gi}
+---
+# Exposed to the browser: http://<minikube ip>:30851  (or `minikube service streamlit -n llm-deployment`)
+apiVersion: v1
+kind: Service
+metadata:
+  name: streamlit
+  namespace: llm-deployment
+  labels: {app: streamlit}
+spec:
+  type: NodePort
+  selector: {app: streamlit}
+  ports:
+    - {name: http, port: 8501, targetPort: 8501, nodePort: 30851}
+    - {name: metrics, port: 8001, targetPort: 8001}

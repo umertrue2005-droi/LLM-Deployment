@@ -1,0 +1,35 @@
+# Jenkins + local Docker registry.  Start Minikube first (this joins its Docker network), then:
+#   bash jenkins/make-kubeconfig.sh
+#   GIT_REPO_URL=https://github.com/<you>/LLM-Deployment.git docker compose -f jenkins/docker-compose.yml up -d --build
+# Jenkins: http://localhost:8080 (admin / $JENKINS_ADMIN_PASSWORD)   Registry: localhost:5005
+name: llm-cicd
+
+services:
+  registry:
+    image: registry:2
+    ports: ["5005:5000"]
+    volumes: [registry-data:/var/lib/registry]
+    restart: unless-stopped
+
+  jenkins:
+    build: .
+    user: root                      # needed to use the mounted Docker socket
+    ports: ["8080:8080"]
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-admin}
+      GIT_REPO_URL: ${GIT_REPO_URL:?set GIT_REPO_URL to the GitHub repository URL}
+      KUBECONFIG: /var/jenkins_home/.kube/config
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./kubeconfig:/var/jenkins_home/.kube/config:ro
+    networks: [default, minikube]
+    restart: unless-stopped
+
+networks:
+  minikube:
+    external: true
+
+volumes:
+  registry-data:
+  jenkins-home:
