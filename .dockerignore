@@ -6,3 +6,4 @@ jenkins/kubeconfig
 *.md
 k8s
 monitoring
+models

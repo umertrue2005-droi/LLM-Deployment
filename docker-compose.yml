@@ -39,7 +39,8 @@ services:
     command: ["python", "register_model.py"]
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
-    volumes: [hf-cache:/models/hf]
+      HF_MODEL_DIR: /models/local/Qwen2.5-1.5B-Instruct   # filled by scripts/download_model.sh (optional)
+    volumes: [hf-cache:/models/hf, ./models:/models/local:ro]
     depends_on:
       mlflow: {condition: service_healthy}
     restart: "no"
@@ -79,7 +80,8 @@ services:
     command: ["python", "finetune_lora.py", "--steps", "30"]
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
-    volumes: [hf-cache:/models/hf]
+      HF_MODEL_DIR: /models/local/Qwen2.5-1.5B-Instruct   # filled by scripts/download_model.sh (optional)
+    volumes: [hf-cache:/models/hf, ./models:/models/local:ro]
     depends_on:
       mlflow: {condition: service_healthy}
     profiles: [training]

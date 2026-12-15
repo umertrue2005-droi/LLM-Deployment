@@ -7,3 +7,4 @@ jenkins/kubeconfig
 mlruns/
 mlartifacts/
 lora-adapter/
+models/

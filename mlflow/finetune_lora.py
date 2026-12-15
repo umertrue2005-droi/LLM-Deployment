@@ -59,7 +59,9 @@ def main():
 
     torch.manual_seed(42)
     random.seed(42)
-    local_dir = snapshot_download(args.model_id, allow_patterns=["*.json", "*.safetensors", "*.txt"])
+    local_dir = os.getenv("HF_MODEL_DIR", "")
+    if not (local_dir and (Path(local_dir) / "model.safetensors").exists()):
+        local_dir = snapshot_download(args.model_id, allow_patterns=["*.json", "*.safetensors", "*.txt"])
     tokenizer = AutoTokenizer.from_pretrained(local_dir)
     model = AutoModelForCausalLM.from_pretrained(local_dir, torch_dtype=torch.bfloat16)
     model.gradient_checkpointing_enable()

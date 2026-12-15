@@ -72,9 +72,12 @@ def main():
         except mlflow.exceptions.MlflowException:
             pass
 
-    print(f"Downloading {HF_MODEL_ID} ...", flush=True)
-    local_dir = snapshot_download(HF_MODEL_ID, allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model",
-                                                                "merges.txt", "vocab.json"])
+    local_dir = os.getenv("HF_MODEL_DIR", "")
+    if local_dir and (Path(local_dir) / "model.safetensors").exists():
+        print(f"Using pre-downloaded model at {local_dir}", flush=True)
+    else:
+        print(f"Downloading {HF_MODEL_ID} ...", flush=True)
+        local_dir = snapshot_download(HF_MODEL_ID, allow_patterns=["*.json", "*.safetensors", "*.txt"])
 
     mlflow.set_experiment(EXPERIMENT)
     with mlflow.start_run(run_name="qwen2.5-1.5b-instruct-rag") as run:
