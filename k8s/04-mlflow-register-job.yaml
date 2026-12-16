@@ -34,7 +34,7 @@ spec:
             - secretRef: {name: hf-token}
           resources:
             requests: {cpu: 500m, memory: 3Gi}
-            limits: {memory: 6Gi}
+            limits: {memory: 7Gi}
           volumeMounts: [{name: hf-cache, mountPath: /models/hf}]
       volumes:
         - name: hf-cache

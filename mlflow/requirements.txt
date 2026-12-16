@@ -7,3 +7,18 @@ pandas==2.2.3
 prometheus-client==0.21.1
 prometheus-flask-exporter==0.23.2
 requests==2.32.3
+# Transitive pins matching the mlflow 2.22 release era (newer majors break it)
+SQLAlchemy==2.0.40
+alembic==1.15.2
+numpy==2.2.5
+scipy==1.15.2
+scikit-learn==1.6.1
+fastapi==0.115.12
+starlette==0.46.2
+uvicorn==0.34.2
+pydantic==2.11.4
+protobuf==5.29.4
+Flask==3.1.0
+Werkzeug==3.1.3
+safetensors==0.5.3
+tokenizers==0.21.1

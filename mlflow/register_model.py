@@ -82,7 +82,8 @@ def main():
     mlflow.set_experiment(EXPERIMENT)
     with mlflow.start_run(run_name="qwen2.5-1.5b-instruct-rag") as run:
         mlflow.set_tags({"stage": "registration", "task": "rag-qa", "domain": "real-estate"})
-        mlflow.log_params({"hf_model_id": HF_MODEL_ID, "dtype": "bfloat16", "device": "cpu",
+        mlflow.log_params({"hf_model_id": HF_MODEL_ID, "precision": os.getenv("MODEL_PRECISION", "int8"),
+                           "quantization": "dynamic int8, per-channel weights, down_proj kept fp32", "device": "cpu",
                            "max_new_tokens": 128, "temperature": 0.0})
 
         # ---- quick evaluation of the model as it will be served
@@ -98,7 +99,12 @@ def main():
         for i, (ctx, q, expected) in enumerate(EVAL_CASES):
             df = pd.DataFrame([{"system": SYSTEM, "prompt": f"Context:\n{ctx}\n\nQuestion: {q}\nAnswer:"}])
             out = model.predict(None, df, {"max_new_tokens": 128}).iloc[0]
-            ok = expected.lower() in out["answer"].lower()
+            ans = out["answer"].lower()
+            if expected == "can't find":  # any refusal phrasing counts as a correct refusal
+                ok = any(m in ans for m in ("can't find", "cannot find", "does not contain", "doesn't contain",
+                                            "no information", "not mentioned", "not provided"))
+            else:
+                ok = expected.lower() in ans
             correct += ok
             latencies.append(out["latency_seconds"])
             tps.append(out["generated_tokens"] / max(out["latency_seconds"], 1e-6))
@@ -118,6 +124,8 @@ def main():
             params={"max_new_tokens": 256, "temperature": 0.0},
         )
         del model  # free RAM before copying weights
+        import gc
+        gc.collect()
 
         print("Logging model artifacts to MLflow (this copies ~3 GB)...", flush=True)
         info = mlflow.pyfunc.log_model(
@@ -125,8 +133,7 @@ def main():
             python_model=QwenChatModel(),
             artifacts={"model_dir": local_dir},
             code_paths=[str(Path(__file__).parent / "qwen_model.py")],
-            signature=signature,
-            input_example=example,
+            signature=signature,  # no input_example: it would trigger a slow validation generation on CPU
             pip_requirements=["mlflow==2.22.0", "torch==2.6.0", "transformers==4.51.3", "accelerate==1.6.0",
                               "pandas", "prometheus-client==0.21.1"],
             registered_model_name=MODEL_NAME,
@@ -135,7 +142,7 @@ def main():
         client.set_registered_model_alias(MODEL_NAME, ALIAS, version)
         client.update_registered_model(MODEL_NAME, description=f"{HF_MODEL_ID} wrapped as an MLflow pyfunc "
                                                                 "for real-estate RAG question answering.")
-        client.update_model_version(MODEL_NAME, version, description="Base Qwen2.5-1.5B-Instruct (bf16, CPU).")
+        client.update_model_version(MODEL_NAME, version, description="Base Qwen2.5-1.5B-Instruct, int8 dynamic quantization at load time (CPU).")
         print(f"Registered {MODEL_NAME} version {version} -> alias '{ALIAS}' ({info.model_uri})")
 
 

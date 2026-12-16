@@ -15,17 +15,49 @@ import mlflow.pyfunc
 import pandas as pd
 
 
+def load_causal_lm(model_dir: str, precision: str = "int8"):
+    """Load the model for CPU inference.
+
+    int8 (default): weights are read as bf16, then each decoder layer is converted to fp32 and its Linear
+    layers are dynamically quantized to int8 one at a time, so peak memory stays near the bf16 size
+    (~3 GB) and the result needs ~2.3 GB. Much faster than bf16 on CPUs without native bf16 support.
+    fp32: fastest-to-load full precision (~6 GB).  bf16: smallest, but slow on most laptop CPUs.
+    """
+    import gc
+
+    import torch
+    from transformers import AutoModelForCausalLM
+
+    model = AutoModelForCausalLM.from_pretrained(model_dir, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True)
+    if precision == "fp32":
+        model = model.float()
+    elif precision == "int8":
+        from torch.ao.quantization import per_channel_dynamic_qconfig, quantize_dynamic
+
+        skip = set(filter(None, os.getenv("INT8_SKIP", "down_proj").split(",")))  # outlier-heavy projections
+        for layer in model.model.layers:
+            layer.float()
+            targets = {name: per_channel_dynamic_qconfig for name, mod in layer.named_modules()
+                       if isinstance(mod, torch.nn.Linear) and name.split(".")[-1] not in skip}
+            quantize_dynamic(layer, targets, dtype=torch.qint8, inplace=True)
+            gc.collect()
+        model.float()  # embeddings / final norm / tied lm_head -> fp32
+        model.config.torch_dtype = torch.float32
+    gc.collect()
+    return model.eval()
+
+
 class QwenChatModel(mlflow.pyfunc.PythonModel):
     def load_context(self, context):
         import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from transformers import AutoTokenizer
 
-        torch.set_num_threads(int(os.getenv("TORCH_THREADS", os.cpu_count() or 4)))
+        torch.set_num_threads(int(os.getenv("TORCH_THREADS", min(4, os.cpu_count() or 4))))
         model_dir = context.artifacts["model_dir"]
         t0 = time.perf_counter()
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
-        self.model = AutoModelForCausalLM.from_pretrained(model_dir, torch_dtype=torch.bfloat16)
-        self.model.eval()
+        self.precision = os.getenv("MODEL_PRECISION", "int8")
+        self.model = load_causal_lm(model_dir, self.precision)
         load_s = time.perf_counter() - t0
         self._init_metrics(load_s)
 

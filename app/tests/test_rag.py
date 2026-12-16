@@ -40,6 +40,8 @@ def test_prompt_contains_pages_and_question():
 
 def test_is_refusal():
     assert is_refusal(REFUSAL_TEXT)
+    assert is_refusal("I'm sorry, but the provided context does not contain an answer about Bitcoin.")
+    assert is_refusal("There is no information about who won the World Cup in the provided text.")
     assert not is_refusal("The median price is $412,000 [Page 1]")
 
 

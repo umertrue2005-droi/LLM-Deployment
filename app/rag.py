@@ -108,10 +108,17 @@ def build_user_prompt(question: str, docs: list[Retrieved]) -> str:
     return f"Context:\n{build_context(docs)}\n\nQuestion: {question}\nAnswer:"
 
 
+REFUSAL_MARKERS = (
+    "can't find that in the provided document", "cannot find that in the provided document",
+    "not in the provided document", "i don't know", "does not contain", "doesn't contain",
+    "no information about", "not mentioned in the", "not provided in the", "does not provide",
+    "doesn't provide", "unable to find", "not available in the",
+)
+
+
 def is_refusal(answer: str) -> bool:
-    a = answer.lower()
-    return any(s in a for s in ("can't find that in the provided document", "cannot find that in the provided document",
-                                "not in the provided document", "i don't know"))
+    a = answer.lower().replace("’", "'")
+    return any(s in a for s in REFUSAL_MARKERS)
 
 
 def filter_relevant(docs: list[Retrieved], min_similarity: float) -> list[Retrieved]:
