@@ -28,6 +28,9 @@ llm = LLMClient(settings)
 
 try:
     store = vector_store()
+    if store.count() == 0:  # ChromaDB restarted with an empty volume: re-index instead of refusing everything
+        with st.spinner("Indexing the PDF..."):
+            store.ingest_pdf(settings.pdf_path, reset=True)
     m.DOCS_INDEXED.set(store.count())
 except Exception as exc:  # ChromaDB not reachable yet
     st.error(f"Vector database unavailable: {exc}")

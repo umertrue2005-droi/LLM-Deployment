@@ -7,6 +7,7 @@ metadata:
   labels: {app: mlflow-serving}
 spec:
   replicas: 1
+  progressDeadlineSeconds: 3600   # model download + int8 load on CPU takes a while
   strategy: {type: Recreate}
   selector:
     matchLabels: {app: mlflow-serving}
