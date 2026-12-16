@@ -107,7 +107,7 @@ GIT_REPO_URL=https://github.com/<user>/LLM-Deployment.git \
 JENKINS_ADMIN_PASSWORD=<choose one> docker compose -f jenkins/docker-compose.yml up -d --build
 ```
 
-Jenkins (http://localhost:8081) comes pre-configured via JCasC with the `LLM-Deployment` pipeline job, which
+Jenkins (http://localhost:18080) comes pre-configured via JCasC with the `LLM-Deployment` pipeline job, which
 polls GitHub every 5 minutes. Stages in `jenkins/Jenkinsfile`:
 
 1. **Checkout**: code from GitHub

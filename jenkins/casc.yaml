@@ -13,7 +13,7 @@ jenkins:
       allowAnonymousRead: false
 unclassified:
   location:
-    url: http://localhost:8081/
+    url: http://localhost:18080/
 jobs:
   - script: >
       pipelineJob('LLM-Deployment') {
