@@ -24,8 +24,12 @@ cm grafana-datasources        --from-file=monitoring/grafana/provisioning/dataso
 cm grafana-dashboard-provider --from-file=monitoring/grafana/provisioning/dashboards/dashboards.yml
 cm grafana-dashboards         --from-file=monitoring/grafana/dashboards/
 
-kubectl apply -f k8s/02-chromadb.yaml -f k8s/03-mlflow.yaml -f k8s/04-mlflow-register-job.yaml \
+kubectl apply -f k8s/02-chromadb.yaml -f k8s/03-mlflow.yaml \
               -f k8s/05-mlflow-serving.yaml -f k8s/06-streamlit.yaml -f k8s/07-monitoring.yaml
+# Jobs are immutable: recreate the registration job. It is idempotent and exits in seconds once
+# qwen-1.5b-rag@production exists, so re-running it on every deploy is cheap.
+kubectl -n "$NS" delete job mlflow-register --ignore-not-found
+kubectl apply -f k8s/04-mlflow-register-job.yaml
 
 if [ "$IMAGE_TAG" != "latest" ]; then
   echo ">> Rolling out images tagged ${IMAGE_TAG}"
