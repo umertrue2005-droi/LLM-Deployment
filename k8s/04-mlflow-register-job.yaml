@@ -18,7 +18,7 @@ metadata:
   namespace: llm-deployment
   labels: {app: mlflow-register}
 spec:
-  backoffLimit: 3
+  backoffLimit: 4
   template:
     metadata:
       labels: {app: mlflow-register}
@@ -34,7 +34,7 @@ spec:
             - secretRef: {name: hf-token}
           resources:
             requests: {cpu: 500m, memory: 2Gi}
-            limits: {memory: 7Gi}
+            limits: {memory: 8Gi}
           env:
             # Optional pre-downloaded weights on the node (docker cp into minikube:/data/models);
             # if absent the job downloads the model from Hugging Face into the hf-cache PVC.

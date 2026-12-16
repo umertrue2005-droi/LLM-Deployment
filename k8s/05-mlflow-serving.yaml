@@ -41,7 +41,7 @@ spec:
             failureThreshold: 5
           resources:
             requests: {cpu: 500m, memory: 2Gi}
-            limits: {memory: 7Gi}
+            limits: {memory: 8Gi}
 ---
 apiVersion: v1
 kind: Service

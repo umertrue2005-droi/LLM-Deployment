@@ -82,10 +82,16 @@ curl -s localhost:5001/invocations -H 'Content-Type: application/json' -d '{
 ## 3. Deploy to Minikube
 
 ```bash
-minikube start --driver=docker --cpus=6 --memory=10g --insecure-registry=host.minikube.internal:5005
-docker compose -f jenkins/docker-compose.yml up -d registry           # local registry on localhost:5005
+# Fresh profile so the flags apply (flags are ignored for an existing cluster)
+minikube start --driver=docker --container-runtime=docker --cpus=4 --memory=9500mb \
+  --insecure-registry=host.minikube.internal:5005
+GIT_REPO_URL=x docker compose -f jenkins/docker-compose.yml up -d registry   # local registry on localhost:5005
 docker compose build
 docker push localhost:5005/llm-streamlit:latest && docker push localhost:5005/llm-mlflow:latest
+# Optional: reuse already-downloaded weights instead of downloading them again inside the cluster
+bash scripts/download_model.sh
+docker exec minikube mkdir -p /data/models
+tar -C models -cf - Qwen2.5-1.5B-Instruct | docker exec -i minikube tar -C /data/models -xf -
 bash scripts/deploy-k8s.sh
 minikube service streamlit -n llm-deployment                          # opens the GUI in the browser
 ```
@@ -131,5 +137,9 @@ docker compose run --rm --no-deps streamlit python -m pytest -v tests/
 
 * `data/real_estate.pdf` is generated sample data (`python scripts/generate_pdf.py`); all places and figures are
   fictional. Replace it with your own PDF and click **Re-index PDF** in the sidebar, or wipe the ChromaDB volume.
-* Generation runs on CPU, so expect roughly 5–30 s per answer.
+* Generation runs on CPU. Qwen is loaded with per-channel dynamic int8 quantization (`MODEL_PRECISION=int8`,
+  `down_proj` kept in fp32), which on a 4-core laptop CPU is 2–3x faster than bf16 with the same answers;
+  expect ~20–30 s per RAG answer. Set `MODEL_PRECISION=bf16` to trade speed for lower peak memory.
+* LoRA fine-tuning trains adapters on the last 4 decoder layers only and caches the frozen prefix, so a step
+  takes ~3 s on CPU (80 steps: val loss 1.68 → 1.48 on the sample QA set).
 * The Grafana/Jenkins `admin` passwords are local-development defaults; change them for anything shared.
