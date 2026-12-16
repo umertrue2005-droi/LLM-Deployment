@@ -15,7 +15,17 @@ DOCS_INDEXED = Gauge("rag_documents_indexed", "Chunks stored in the ChromaDB col
 LLM_UP = Gauge("rag_llm_backend_up", "1 if the model server answered /ping on the last check")
 
 
+_started = False
+
+
 def start_metrics_server() -> int:
+    """Idempotent: safe to call from both run.py and app.py in the same process."""
+    global _started
     port = int(os.getenv("METRICS_PORT", "8001"))
-    start_http_server(port)
+    if not _started:
+        try:
+            start_http_server(port)
+        except OSError:  # already bound in this process
+            pass
+        _started = True
     return port
