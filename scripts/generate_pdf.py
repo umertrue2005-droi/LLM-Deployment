@@ -77,15 +77,15 @@ PAGES = [
             ["MV-105", "31 Elm Street, Old Town", "Bungalow", "2 / 1", "980", "$245,000"],
         ]),
         Spacer(1, 0.3 * cm),
-        p("<b>MV-101, 14 Birch Lane:</b> renovated kitchen (2024), solar panels, two-car garage and a large "
+        p("<b>MV-101, 14 Birch Lane (price $565,000):</b> renovated kitchen (2024), solar panels, two-car garage and a large "
           "fenced backyard. Walking distance to Oak Hill Elementary. HOA fee: none."),
-        p("<b>MV-102, 220 Harbor St:</b> river-view condo on the 5th floor with a gym, rooftop terrace and "
+        p("<b>MV-102, 220 Harbor St (price $289,000):</b> river-view condo on the 5th floor with a gym, rooftop terrace and "
           "one reserved parking space. HOA fee: <b>$320 per month</b>."),
-        p("<b>MV-103, 7 Meadow Court:</b> end-unit townhouse with a private patio, built in 2019. "
+        p("<b>MV-103, 7 Meadow Court (price $374,500):</b> end-unit townhouse with a private patio, built in 2019. "
           "HOA fee: <b>$180 per month</b>, covering landscaping and snow removal."),
-        p("<b>MV-104, 89 Summit Road:</b> luxury home with a home office, heated pool and mountain views on a "
+        p("<b>MV-104, 89 Summit Road (price $829,000):</b> luxury home with a home office, heated pool and mountain views on a "
           "0.6-acre lot. Property tax last year: $10,360."),
-        p("<b>MV-105, 31 Elm Street:</b> 1950s bungalow, ideal starter home or rental; needs a new roof "
+        p("<b>MV-105, 31 Elm Street (price $245,000):</b> 1950s bungalow, ideal starter home or rental; needs a new roof "
           "(estimated cost $12,000). Within 5 minutes of the Old Town train station."),
     ],
     # ---------------- Page 3 ----------------

@@ -9,9 +9,10 @@ data:
   CHROMA_PORT: "8000"
   CHROMA_COLLECTION: real_estate_docs
   LLM_ENDPOINT: http://mlflow-serving:5001/invocations
-  TOP_K: "4"
+  TOP_K: "3"
   MIN_SIMILARITY: "0.30"
   MAX_NEW_TOKENS: "256"
+  ANONYMIZED_TELEMETRY: "False"
 ---
 apiVersion: v1
 kind: ConfigMap

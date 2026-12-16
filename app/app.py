@@ -47,7 +47,7 @@ with st.sidebar:
     st.caption(f"Embeddings: {settings.embedding_model}")
     if st.button("Re-index PDF"):
         with st.spinner("Indexing..."):
-            n = store.ingest_pdf(settings.pdf_path)
+            n = store.ingest_pdf(settings.pdf_path, reset=True)
         st.success(f"Indexed {n} chunks")
     if st.button("Clear chat"):
         st.session_state.messages = []

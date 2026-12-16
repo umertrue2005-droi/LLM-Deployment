@@ -69,7 +69,8 @@ services:
       CHROMA_PORT: "8000"
       LLM_ENDPOINT: http://mlflow-serving:5001/invocations
       MIN_SIMILARITY: "0.30"
-      TOP_K: "4"
+      ANONYMIZED_TELEMETRY: "False"
+      TOP_K: "3"
     ports: ["8501:8501", "8001:8001"]
     depends_on: [chromadb, mlflow-serving]
     restart: unless-stopped

@@ -29,7 +29,7 @@ class Settings:
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
     llm_endpoint: str = os.getenv("LLM_ENDPOINT", "http://localhost:5001/invocations")
     pdf_path: str = os.getenv("PDF_PATH", "data/real_estate.pdf")
-    top_k: int = int(os.getenv("TOP_K", "4"))
+    top_k: int = int(os.getenv("TOP_K", "3"))
     min_similarity: float = float(os.getenv("MIN_SIMILARITY", "0.30"))
     max_new_tokens: int = int(os.getenv("MAX_NEW_TOKENS", "256"))
     llm_timeout: int = int(os.getenv("LLM_TIMEOUT", "600"))
@@ -151,10 +151,14 @@ class VectorStore:
     def count(self) -> int:
         return self.collection.count()
 
-    def ingest_pdf(self, pdf_path: str) -> int:
+    def ingest_pdf(self, pdf_path: str, reset: bool = False) -> int:
         chunks = load_pdf_chunks(pdf_path, self.settings.chunk_size, self.settings.chunk_overlap)
         if not chunks:
             return 0
+        if reset:  # drop stale chunks from a previous version of the document
+            self.client.delete_collection(self.settings.collection)
+            self.collection = self.client.get_or_create_collection(
+                name=self.settings.collection, metadata={"hnsw:space": "cosine"})
         self.collection.upsert(
             ids=[c.id for c in chunks],
             documents=[c.text for c in chunks],
