@@ -22,5 +22,5 @@ EXPOSE 5000 5001 8002
 CMD ["sh", "-c", "mlflow server --host 0.0.0.0 --port 5000 \
       --backend-store-uri sqlite:////mlflow/mlflow.db \
       --artifacts-destination /mlflow/artifacts --serve-artifacts \
-      --expose-prometheus /mlflow/metrics --workers 2 \
+      --expose-prometheus /mlflow/metrics --workers 4 \
       --gunicorn-opts '--timeout 1800'"]

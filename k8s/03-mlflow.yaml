@@ -34,10 +34,13 @@ spec:
             httpGet: {path: /health, port: 5000}
             initialDelaySeconds: 10
             periodSeconds: 10
-          livenessProbe:
+            timeoutSeconds: 10
+          livenessProbe:          # tolerant: workers can be busy streaming the ~3 GB model artifact
             httpGet: {path: /health, port: 5000}
             initialDelaySeconds: 60
             periodSeconds: 30
+            timeoutSeconds: 15
+            failureThreshold: 10
           resources:
             requests: {cpu: 100m, memory: 512Mi}
             limits: {memory: 2Gi}
