@@ -78,7 +78,7 @@ services:
   # Optional: LoRA fine-tuning run tracked in MLflow
   lora-finetune:
     <<: *mlflow-image
-    command: ["python", "finetune_lora.py", "--steps", "30"]
+    command: ["python", "finetune_lora.py", "--steps", "80", "--layers", "4"]
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       HF_MODEL_DIR: /models/local/Qwen2.5-1.5B-Instruct   # filled by scripts/download_model.sh (optional)
