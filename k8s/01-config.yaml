@@ -27,6 +27,9 @@ data:
   SERVING_PORT: "5001"
   SERVING_METRICS_PORT: "8002"
   MLFLOW_SCORING_SERVER_REQUEST_TIMEOUT: "900"
+  # Leave a core for Kubernetes itself; spinning OpenMP threads on a busy node collapse throughput
+  TORCH_THREADS: "3"
+  OMP_WAIT_POLICY: PASSIVE
 ---
 # Credentials. Local/dev defaults; override with:
 #   kubectl -n llm-deployment create secret generic grafana-admin \

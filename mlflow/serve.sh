@@ -1,18 +1,12 @@
 #!/bin/sh
 # Serve the registered Qwen model with MLflow Model Serving once it exists in the registry.
 set -e
-MODEL_URI="models:/${MODEL_NAME:-qwen-1.5b-rag}@${MODEL_ALIAS:-production}"
+NAME="${MODEL_NAME:-qwen-1.5b-rag}"; ALIAS="${MODEL_ALIAS:-production}"
+MODEL_URI="models:/${NAME}@${ALIAS}"
 
 echo "Waiting for ${MODEL_URI} in the registry at ${MLFLOW_TRACKING_URI} ..."
-until python - <<'EOF'
-import os, sys
-from mlflow import MlflowClient
-try:
-    MlflowClient().get_model_version_by_alias(os.getenv("MODEL_NAME", "qwen-1.5b-rag"), os.getenv("MODEL_ALIAS", "production"))
-except Exception:
-    sys.exit(1)
-EOF
-do
+# Lightweight REST check (no Python/MLflow import on every poll)
+until curl -sf "${MLFLOW_TRACKING_URI}/api/2.0/mlflow/registered-models/alias?name=${NAME}&alias=${ALIAS}" >/dev/null; do
   sleep 15
 done
 
