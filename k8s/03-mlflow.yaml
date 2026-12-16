@@ -30,16 +30,22 @@ spec:
           image: host.minikube.internal:5005/llm-mlflow:latest
           imagePullPolicy: Always
           ports: [{containerPort: 5000, name: http}]
+          # Threaded gunicorn workers keep /health responsive while large model artifacts stream out
+          command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000",
+                    "--backend-store-uri", "sqlite:////mlflow/mlflow.db",
+                    "--artifacts-destination", "/mlflow/artifacts", "--serve-artifacts",
+                    "--expose-prometheus", "/mlflow/metrics", "--workers", "2",
+                    "--gunicorn-opts", "--timeout 1800 --worker-class gthread --threads 8"]
           readinessProbe:
             httpGet: {path: /health, port: 5000}
             initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 10
-          livenessProbe:          # tolerant: workers can be busy streaming the ~3 GB model artifact
-            httpGet: {path: /health, port: 5000}
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket: {port: 5000}
             initialDelaySeconds: 60
             periodSeconds: 30
-            timeoutSeconds: 15
             failureThreshold: 10
           resources:
             requests: {cpu: 100m, memory: 512Mi}
