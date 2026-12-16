@@ -23,7 +23,10 @@ services:
       - jenkins-home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
       - ./kubeconfig:/var/jenkins_home/.kube/config:ro
-    networks: [default, minikube]
+    networks:
+      default:
+      minikube:
+        ipv4_address: 192.168.49.100   # fixed, so Jenkins never takes Minikube's 192.168.49.2 after a reboot
     restart: unless-stopped
 
 networks:

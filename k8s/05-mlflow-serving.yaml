@@ -20,7 +20,7 @@ spec:
       containers:
         - name: serving
           image: host.minikube.internal:5005/llm-mlflow:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           command: ["/opt/mlops/serve.sh"]
           envFrom:
             - configMapRef: {name: mlflow-config}

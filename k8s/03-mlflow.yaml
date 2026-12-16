@@ -28,7 +28,7 @@ spec:
       containers:
         - name: mlflow
           image: host.minikube.internal:5005/llm-mlflow:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports: [{containerPort: 5000, name: http}]
           # Threaded gunicorn workers keep /health responsive while large model artifacts stream out
           command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000",
