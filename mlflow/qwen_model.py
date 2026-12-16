@@ -48,6 +48,13 @@ def load_causal_lm(model_dir: str, precision: str = "int8"):
 
 
 class QwenChatModel(mlflow.pyfunc.PythonModel):
+    # MLflow may call load_context() while logging; never pickle the loaded weights into python_model.pkl
+    # (they are already stored as the `model_dir` artifact and are reloaded in load_context).
+    _RUNTIME_ATTRS = ("model", "tokenizer", "metrics", "precision")
+
+    def __getstate__(self):
+        return {k: v for k, v in self.__dict__.items() if k not in self._RUNTIME_ATTRS}
+
     def load_context(self, context):
         import torch
         from transformers import AutoTokenizer

@@ -31,11 +31,25 @@ kubectl apply -f k8s/02-chromadb.yaml -f k8s/03-mlflow.yaml \
 kubectl -n "$NS" delete job mlflow-register --ignore-not-found
 kubectl apply -f k8s/04-mlflow-register-job.yaml
 
+PUSH_REGISTRY="${PUSH_REGISTRY:-localhost:5005}"
+# Roll a deployment to IMAGE_TAG only if the image content changed: compare the digest of the pushed
+# image with the digest the running pod was started from (avoids reloading the LLM for no reason).
+roll() {  # deployment container image
+  local dep=$1 ctr=$2 img=$3 have
+  have=$(kubectl -n "$NS" get pods -l app="$dep" -o jsonpath='{.items[0].status.containerStatuses[0].imageID}' 2>/dev/null \
+         | grep -o 'sha256:[a-f0-9]*' || true)
+  if [ -n "$have" ] && docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+       "${PUSH_REGISTRY}/${img}:${IMAGE_TAG}" 2>/dev/null | grep -q "$have"; then
+    echo "   ${dep}: image unchanged (${have:0:19}...), no rollout"
+  else
+    kubectl -n "$NS" set image deployment/"$dep" "$ctr=${PULL_REGISTRY}/${img}:${IMAGE_TAG}"
+  fi
+}
 if [ "$IMAGE_TAG" != "latest" ]; then
-  echo ">> Rolling out images tagged ${IMAGE_TAG}"
-  kubectl -n "$NS" set image deployment/mlflow         mlflow="${PULL_REGISTRY}/llm-mlflow:${IMAGE_TAG}"
-  kubectl -n "$NS" set image deployment/mlflow-serving serving="${PULL_REGISTRY}/llm-mlflow:${IMAGE_TAG}"
-  kubectl -n "$NS" set image deployment/streamlit      streamlit="${PULL_REGISTRY}/llm-streamlit:${IMAGE_TAG}"
+  echo ">> Rolling out images tagged ${IMAGE_TAG} (only where the content changed)"
+  roll mlflow mlflow llm-mlflow
+  roll mlflow-serving serving llm-mlflow
+  roll streamlit streamlit llm-streamlit
 fi
 # Pick up changed ConfigMaps
 kubectl -n "$NS" rollout restart deployment/prometheus deployment/grafana deployment/blackbox-exporter

@@ -36,12 +36,12 @@ pipeline {
             parallel {
                 stage('Streamlit image') {
                     steps {
-                        sh 'docker build -f docker/streamlit.Dockerfile -t $STREAMLIT_IMAGE:$IMAGE_TAG -t $STREAMLIT_IMAGE:latest .'
+                        sh 'docker build --provenance=false -f docker/streamlit.Dockerfile -t $STREAMLIT_IMAGE:$IMAGE_TAG -t $STREAMLIT_IMAGE:latest .'
                     }
                 }
                 stage('MLflow image') {
                     steps {
-                        sh 'docker build -f docker/mlflow.Dockerfile -t $MLFLOW_IMAGE:$IMAGE_TAG -t $MLFLOW_IMAGE:latest .'
+                        sh 'docker build --provenance=false -f docker/mlflow.Dockerfile -t $MLFLOW_IMAGE:$IMAGE_TAG -t $MLFLOW_IMAGE:latest .'
                     }
                 }
             }
@@ -85,7 +85,7 @@ print('mlflow', mlflow.__version__, 'transformers', transformers.__version__)"''
             when { expression { return params.DEPLOY } }
             steps {
                 sh 'kubectl cluster-info'
-                sh 'IMAGE_TAG=$IMAGE_TAG PULL_REGISTRY=$PULL_REGISTRY bash scripts/deploy-k8s.sh'
+                sh 'IMAGE_TAG=$IMAGE_TAG PUSH_REGISTRY=$PUSH_REGISTRY PULL_REGISTRY=$PULL_REGISTRY bash scripts/deploy-k8s.sh'
             }
         }
     }
